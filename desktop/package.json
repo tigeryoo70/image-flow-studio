@@ -1,0 +1,56 @@
+{
+  "name": "image-flow-studio-desktop",
+  "productName": "Image Flow Studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Image Flow Studio desktop app",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "prepare-app": "node scripts/prepare.mjs",
+    "start": "npm run prepare-app && electron .",
+    "dist": "npm run prepare-app && electron-builder --win"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  },
+  "build": {
+    "appId": "local.imageflowstudio.desktop",
+    "productName": "Image Flow Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.mjs",
+      "build/icon.png",
+      "app/**/*",
+      "!app/keys.env",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "app/keys.env",
+        "to": "keys.env"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Image Flow Studio"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}

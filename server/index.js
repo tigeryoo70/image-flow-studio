@@ -244,8 +244,10 @@ app.get("/api/vworld/search", async (req, res) => {
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
 // On Vercel the app is imported by api/index.js and served as a function;
-// locally (npm run dev) it listens on its own port as before.
-if (!process.env.VERCEL) {
+// locally (npm run dev) it listens on its own port as before. The desktop
+// app (desktop/main.mjs) sets IFS_DESKTOP and listens itself, after adding
+// static serving of the built client.
+if (!process.env.VERCEL && !process.env.IFS_DESKTOP) {
   const PORT = process.env.PORT || 3001;
   app.listen(PORT, () => console.log(`[server] listening on http://localhost:${PORT}`));
 }

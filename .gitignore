@@ -6,3 +6,6 @@ dist/
 !.env.example
 .claude/
 .vercel
+desktop/app/
+desktop/release/
+desktop/node_modules/

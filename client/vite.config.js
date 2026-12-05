@@ -11,6 +11,15 @@ export default defineConfig({
   // code / index.html — GEMINI_API_KEY and REPLICATE_API_TOKEN stay
   // server-only even though they live in the same .env file.
   envPrefix: ["VITE_", "VWORLD_API_KEY"],
+  build: {
+    rollupOptions: {
+      // hannam.html is a standalone VWorld page; ship it alongside the app.
+      input: {
+        main: fileURLToPath(new URL("index.html", import.meta.url)),
+        hannam: fileURLToPath(new URL("hannam.html", import.meta.url)),
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {
