@@ -120,6 +120,9 @@ export async function upscaleImageCanvas(dataUrl, factor = 2) {
 //   hue         -180..180  degrees
 //   temperature -100..100  (+ warmer / − cooler)
 //   tint        -100..100  (+ magenta / − green)
+//   grayscale   boolean    (black & white, by luminance)
+//   sharpen     0..100     (unsharp mask, 1px radius)
+//   vignette    -100..100  (+ darkens / − lightens the edges)
 export const DEFAULT_ADJUSTMENTS = {
   exposure: 0,
   brightness: 0,
@@ -131,6 +134,9 @@ export const DEFAULT_ADJUSTMENTS = {
   hue: 0,
   temperature: 0,
   tint: 0,
+  grayscale: false,
+  sharpen: 0,
+  vignette: 0,
   invert: false,
 };
 
@@ -178,7 +184,9 @@ function hueMatrix(deg) {
   ];
 }
 
-export function applyAdjustmentsToPixels(px, adjustments) {
+// width/height are needed for sharpen and vignette (they look at position and
+// neighbors); without them those two are skipped.
+export function applyAdjustmentsToPixels(px, adjustments, width = 0, height = 0) {
   const adj = { ...DEFAULT_ADJUSTMENTS, ...adjustments };
   const lut = buildToneLut(adj);
   const temp = adj.temperature / 100;
@@ -192,6 +200,7 @@ export function applyAdjustmentsToPixels(px, adjustments) {
   const m = doHue ? hueMatrix(adj.hue) : null;
   const doColor = doHue || sat !== 1 || vib !== 0;
   const inv = !!adj.invert;
+  const gray = !!adj.grayscale;
 
   for (let i = 0; i < px.length; i += 4) {
     let r = lut[px[i]] + rOff;
@@ -219,12 +228,63 @@ export function applyAdjustmentsToPixels(px, adjustments) {
     }
 
     r = clamp01(r); g = clamp01(g); b = clamp01(b);
-    if (inv) { r = 1 - r; g = 1 - g; b = 1 - b; }
+    if (gray) r = g = b = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     px[i] = r * 255;
     px[i + 1] = g * 255;
     px[i + 2] = b * 255;
   }
+
+  const hasSize = width > 0 && height > 0;
+  if (hasSize && adj.sharpen > 0) sharpenPixels(px, width, height, adj.sharpen / 100);
+
+  const vig = hasSize ? adj.vignette / 100 : 0;
+  if (vig !== 0 || inv) {
+    const cx = width / 2;
+    const cy = height / 2;
+    for (let y = 0; y < (hasSize ? height : 1); y++) {
+      for (let x = 0; x < (hasSize ? width : px.length / 4); x++) {
+        const i = hasSize ? (y * width + x) * 4 : x * 4;
+        let w = 0;
+        if (vig !== 0) {
+          // 0 at the center, 1 in the corners; eased so the middle stays clean.
+          const d = Math.hypot((x + 0.5 - cx) / cx, (y + 0.5 - cy) / cy) / Math.SQRT2;
+          const t = clamp01((d - 0.25) / 0.75);
+          w = t * t * (3 - 2 * t);
+        }
+        for (let c = 0; c < 3; c++) {
+          let v = px[i + c] / 255;
+          if (w) v = vig > 0 ? v * (1 - vig * 0.85 * w) : v + -vig * 0.85 * w * (1 - v);
+          if (inv) v = 1 - v;
+          px[i + c] = v * 255;
+        }
+      }
+    }
+  }
   return px;
+}
+
+// Unsharp mask: v + amount × (v − 3×3 box blur), on RGB only.
+function sharpenPixels(px, w, h, amount) {
+  const src = new Uint8ClampedArray(px);
+  const k = amount * 2;
+  for (let y = 0; y < h; y++) {
+    const y0 = y > 0 ? y - 1 : y;
+    const y1 = y < h - 1 ? y + 1 : y;
+    for (let x = 0; x < w; x++) {
+      const x0 = x > 0 ? x - 1 : x;
+      const x1 = x < w - 1 ? x + 1 : x;
+      const i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        let sum = 0;
+        for (const yy of [y0, y, y1]) {
+          const row = yy * w;
+          sum += src[(row + x0) * 4 + c] + src[(row + x) * 4 + c] + src[(row + x1) * 4 + c];
+        }
+        const v = src[i + c];
+        px[i + c] = v + k * (v - sum / 9);
+      }
+    }
+  }
 }
 
 export async function adjustImage(dataUrl, adjustments, maxSide = 0) {
@@ -242,7 +302,7 @@ export async function adjustImage(dataUrl, adjustments, maxSide = 0) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, w, h);
   const imageData = ctx.getImageData(0, 0, w, h);
-  applyAdjustmentsToPixels(imageData.data, adjustments);
+  applyAdjustmentsToPixels(imageData.data, adjustments, w, h);
   ctx.putImageData(imageData, 0, 0);
   return canvas.toDataURL("image/png");
 }

@@ -20,6 +20,13 @@ export const ADJUST_GROUPS = [
       { key: "tint", label: "틴트 Tint", min: -100, max: 100, step: 1 },
     ],
   },
+  {
+    title: "Effects",
+    sliders: [
+      { key: "sharpen", label: "선명도 Sharpen", min: 0, max: 100, step: 1 },
+      { key: "vignette", label: "비네팅 Vignette", min: -100, max: 100, step: 1 },
+    ],
+  },
 ];
 
 function formatValue(key, v) {
@@ -61,6 +68,16 @@ export default function AdjustControls({ adj, onChange, disabled = false }) {
           ))}
         </div>
       ))}
+
+      <label className="adjust-toggle">
+        <input
+          type="checkbox"
+          checked={adj.grayscale}
+          disabled={disabled}
+          onChange={(e) => onChange({ grayscale: e.target.checked })}
+        />
+        흑백 Black &amp; White
+      </label>
 
       <label className="adjust-toggle">
         <input
