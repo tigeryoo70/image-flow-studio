@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fileToDataUrl, loadNaturalSize } from "../lib/imageUtils.js";
+import PromptLibrary from "./PromptLibrary.jsx";
 
 const COLORS = ["#ff3b30", "#ffd60a", "#34c759", "#0a84ff"];
 
@@ -307,6 +308,7 @@ export default function EditCanvasModal({ baseSrc, initialPrompt, initialRefImag
 
           <div className="editcanvas-side">
             <label>Prompt</label>
+            <PromptLibrary currentPrompt={prompt} onSelect={setPrompt} />
             <textarea
               className="node-textarea"
               value={prompt}
